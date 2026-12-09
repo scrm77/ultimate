@@ -112,9 +112,12 @@ export function prepare(args: unknown, now: number): Prepared {
 
 const isoAsTraceMs = (value: unknown, name: string) => {
   if (value === undefined) return undefined
-  const ms = typeof value === 'string' ? Date.parse(value) : NaN
-  if (Number.isNaN(ms)) throw new Error(`${name} must be an ISO time, like 2026-01-31T12:00:00Z`)
-  return ms
+  try {
+    if (typeof value !== 'string') throw new TypeError()
+    return Temporal.Instant.from(value).epochMilliseconds
+  } catch {
+    throw new Error(`${name} must be an ISO time with an offset, like 2026-01-31T12:00:00Z`)
+  }
 }
 
 export function toolStats(

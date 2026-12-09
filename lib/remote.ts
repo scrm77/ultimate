@@ -1,3 +1,4 @@
+import { isAbsolute } from 'node:path'
 import { machineHostname } from './machine.ts'
 import type { JsonValue } from '@earendil-works/chord/json'
 import { cloudConfig, fetchRegister } from './cloud.ts'
@@ -92,7 +93,10 @@ export async function locate(host: ExtensionHost, project: string, machine?: str
   const local = await Promise.all(
     projects.map(async (item) => ({
       ...item,
-      key: project.includes('/') && item.root ? (await projectIdentity(item.root))?.key : undefined,
+      key:
+        project.includes('/') && !isAbsolute(project) && item.root
+          ? (await projectIdentity(item.root))?.key
+          : undefined,
     })),
   )
   const here = machine === undefined ? undefined : machine === (await machineName(host))

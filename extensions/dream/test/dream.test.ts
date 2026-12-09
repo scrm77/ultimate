@@ -320,6 +320,17 @@ it("asks the user on a built-in's fire instead of dreaming, and Start launches @
   await expect(actions.skip(null, f.call)).rejects.toThrow('No dream ask is open')
 })
 
+it('refuses a stats window that is not an exact ISO time', async () => {
+  const f = await fixture()
+  for (const since of ['12/31/2026', '2026-02-31T12:00:00Z', '2026-01-31T12:00:00'])
+    await expect(async () => actions.stats({ since }, f.call)).rejects.toThrow(
+      'since must be an ISO time',
+    )
+  expect(actions.stats({ until: '2026-01-31T12:00:00Z' }, f.call)).toMatchObject({
+    calls: expect.any(Number),
+  })
+})
+
 it('keeps the open ask when a second fire passed the hold before the first one opened it', async () => {
   const f = await fixture()
   const id = (await f.own())!

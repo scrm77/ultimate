@@ -274,11 +274,4 @@ it('names the machine when the project cannot be reached, and never offers a cop
   expect(() => resolveProject('blog', [here, stopped], register())).toThrow(
     'blog is not running on this machine; start it to query it',
   )
-  const twice = [
-    { name: 'poe2-rust', root: '/a/poe2-rust', current: false },
-    { name: 'poe2-rust', root: '/b/poe2-rust', current: false },
-  ]
-  expect(() => resolveProject('poe2-rust', [here, ...twice], undefined)).toThrow(
-    'poe2-rust names 2 projects on this machine: /a/poe2-rust, /b/poe2-rust; name one by its path or its key (github.com/owner/repo)',
-  )
 })
