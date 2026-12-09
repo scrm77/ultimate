@@ -326,9 +326,30 @@ it('refuses a stats window that is not an exact ISO time', async () => {
     await expect(async () => actions.stats({ since }, f.call)).rejects.toThrow(
       'since must be an ISO time',
     )
-  expect(actions.stats({ until: '2026-01-31T12:00:00Z' }, f.call)).toMatchObject({
-    calls: expect.any(Number),
-  })
+  const db = new DatabaseSync(f.host.chapter.trace)
+  db.exec(
+    'CREATE TABLE IF NOT EXISTS calls (id TEXT, at REAL, ms REAL, kind TEXT, name TEXT, ok INTEGER, error TEXT, args TEXT, conversation INTEGER, entry INTEGER)',
+  )
+  db.prepare('INSERT INTO calls VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
+    'sub-ms',
+    200.75,
+    1,
+    'tool',
+    'read',
+    1,
+    null,
+    null,
+    null,
+    null,
+  )
+  db.close()
+  // The trace keeps sub-millisecond times, so a window keeps them too.
+  expect(
+    actions.stats(
+      { since: '1970-01-01T00:00:00.2005Z', until: '1970-01-01T00:00:00.2009Z' },
+      f.call,
+    ),
+  ).toMatchObject({ calls: 1, tools: [{ name: 'read', calls: 1 }] })
 })
 
 it('keeps the open ask when a second fire passed the hold before the first one opened it', async () => {
