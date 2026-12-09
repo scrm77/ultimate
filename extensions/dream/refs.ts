@@ -127,5 +127,8 @@ export type ToolStats = {
     examples: { at: string }[]
   }[]
 }
-/** No arguments → tool statistics from `trace.sqlite`, no model involved. */
-export const StatsAction = actionRef<null, ToolStats>('dream', 'stats')
+/** Tool statistics from `trace.sqlite`, no model involved; `since`/`until` (ISO times) narrow it to calls in [since, until). */
+export const StatsAction = actionRef<{ since?: string; until?: string } | null, ToolStats>(
+  'dream',
+  'stats',
+)

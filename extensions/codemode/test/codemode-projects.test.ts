@@ -82,6 +82,22 @@ it("resolves this project, a running local one, and the last backup's tailnet ad
   ).toThrow('poe2-rust on rog registered no tailnet address')
 })
 
+it('tells apart two local projects of one name by their paths', () => {
+  const copy = {
+    name: 'my-app',
+    root: '/tmp/copy/my-app',
+    current: false,
+    running: { url: 'http://a' },
+  }
+  const main = { name: 'my-app', root: '/srv/my-app', current: false, running: { url: 'http://b' } }
+  expect(() => resolveProject('my-app', [here, copy, main], undefined)).toThrow(
+    'my-app names 2 projects on this machine: /tmp/copy/my-app, /srv/my-app; name one by its path or its key (github.com/owner/repo)',
+  )
+  expect(resolveProject('/srv/my-app/', [here, copy, main], undefined)).toMatchObject({
+    url: 'http://b',
+  })
+})
+
 it('stops a remote read when its call is cancelled', async () => {
   let asked!: () => void
   const reached = new Promise<void>((resolve) => (asked = resolve))
@@ -263,6 +279,6 @@ it('names the machine when the project cannot be reached, and never offers a cop
     { name: 'poe2-rust', root: '/b/poe2-rust', current: false },
   ]
   expect(() => resolveProject('poe2-rust', [here, ...twice], undefined)).toThrow(
-    'poe2-rust names 2 projects on this machine: /a/poe2-rust, /b/poe2-rust; use its key',
+    'poe2-rust names 2 projects on this machine: /a/poe2-rust, /b/poe2-rust; name one by its path or its key (github.com/owner/repo)',
   )
 })

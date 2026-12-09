@@ -110,34 +110,47 @@ export function prepare(args: unknown, now: number): Prepared {
   }
 }
 
-export function toolStats(database: string, enabled: readonly string[]): ToolStats {
+const isoAsTraceMs = (value: unknown, name: string) => {
+  if (value === undefined) return undefined
+  const ms = typeof value === 'string' ? Date.parse(value) : NaN
+  if (Number.isNaN(ms)) throw new Error(`${name} must be an ISO time, like 2026-01-31T12:00:00Z`)
+  return ms
+}
+
+export function toolStats(
+  database: string,
+  enabled: readonly string[],
+  window: { since?: number | undefined; until?: number | undefined } = {},
+): ToolStats {
   if (!existsSync(database))
     return { calls: 0, tools: [], unused: [...enabled].toSorted(), errors: [] }
   const db = new DatabaseSync(database, { readOnly: true })
   try {
-    const window = db
-      .prepare("SELECT min(at) AS since, count(*) AS calls FROM calls WHERE kind = 'tool'")
-      .get() as { since: number | null; calls: number }
+    const inWindow = `kind = 'tool' AND at >= :since AND at < :until`
+    const bounds = { since: window.since ?? -Infinity, until: window.until ?? Infinity }
+    const span = db
+      .prepare(`SELECT min(at) AS since, count(*) AS calls FROM calls WHERE ${inWindow}`)
+      .get(bounds) as { since: number | null; calls: number }
     const tools = (
       db
         .prepare(
-          "SELECT name, count(*) AS calls, sum(ok = 0) AS failed, avg(ms) AS avgMs FROM calls WHERE kind = 'tool' GROUP BY name ORDER BY calls DESC, name",
+          `SELECT name, count(*) AS calls, sum(ok = 0) AS failed, avg(ms) AS avgMs FROM calls WHERE ${inWindow} GROUP BY name ORDER BY calls DESC, name`,
         )
-        .all() as { name: string; calls: number; failed: number; avgMs: number }[]
+        .all(bounds) as { name: string; calls: number; failed: number; avgMs: number }[]
     ).map((row) => ({ ...row, avgMs: Math.round(row.avgMs) }))
-    const failures = `SELECT name, conversation, entry, at, substr(error, max(instr(error, :script), 1), 160) AS error FROM calls WHERE kind = 'tool' AND ok = 0`
+    const failures = `SELECT name, conversation, entry, at, substr(error, max(instr(error, :script), 1), 160) AS error FROM calls WHERE ${inWindow} AND ok = 0`
     const groups = db
       .prepare(
         `SELECT name, error, count(*) AS count FROM (${failures}) GROUP BY name, error ORDER BY count DESC, name LIMIT 20`,
       )
-      .all({ script: SCRIPT_ERROR }) as { name: string; error: string; count: number }[]
+      .all({ script: SCRIPT_ERROR, ...bounds }) as { name: string; error: string; count: number }[]
     const sample = db.prepare(
       `SELECT conversation, entry FROM (${failures}) WHERE name = :name AND error = :error ORDER BY at DESC LIMIT 2`,
     )
     const errors = groups.map((group) => ({
       ...group,
       examples: (
-        sample.all({ script: SCRIPT_ERROR, name: group.name, error: group.error }) as {
+        sample.all({ script: SCRIPT_ERROR, ...bounds, name: group.name, error: group.error }) as {
           conversation: ConversationId | null
           entry: number | null
         }[]
@@ -147,8 +160,8 @@ export function toolStats(database: string, enabled: readonly string[]): ToolSta
     }))
     const used = new Set(tools.map((tool) => tool.name))
     return {
-      ...(window.since === null ? {} : { since: window.since }),
-      calls: window.calls,
+      ...(span.since === null ? {} : { since: span.since }),
+      calls: span.calls,
       tools,
       unused: enabled.filter((name) => !used.has(name)).toSorted(),
       errors,
@@ -456,13 +469,17 @@ export const actions = {
     host.harness().resume()
     return prepared
   }),
-  stats: implementAction(StatsAction, (_args, { host }) =>
+  stats: implementAction(StatsAction, (args, { host }) =>
     toolStats(
       host.chapter.trace,
       host
         .extensions()
         .filter((item) => item.enabled)
         .flatMap((item) => item.server?.tools.map((tool) => tool.name) ?? []),
+      {
+        since: isoAsTraceMs(fields(args).since, 'since'),
+        until: isoAsTraceMs(fields(args).until, 'until'),
+      },
     ),
   ),
 }

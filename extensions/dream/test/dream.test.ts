@@ -554,5 +554,16 @@ it('reads tool numbers from the trace, with unused tools and frequent errors', a
       },
     ],
   })
+  // A window counts only the calls in [since, until).
+  expect(toolStats(file, ['edit', 'read'], { since: 200, until: 400 })).toMatchObject({
+    since: 200,
+    calls: 2,
+    tools: [
+      { name: 'edit', calls: 1, failed: 1 },
+      { name: 'read', calls: 1, failed: 0 },
+    ],
+    unused: [],
+    errors: [{ name: 'edit', count: 1 }],
+  })
   expect(toolStats(join(await temp(), 'none.sqlite'), ['read']).unused).toEqual(['read'])
 })

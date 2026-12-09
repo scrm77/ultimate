@@ -13,8 +13,10 @@ export type Target =
   | { current: true }
   | { url: string; label: string; name: string; machine?: string }
 
-const naming = (project: string) => (item: { name?: string; key?: string }) =>
-  [item.name, item.key].some((value) => value?.toLowerCase() === project.toLowerCase())
+const namingByNameKeyOrRoot =
+  (project: string) => (item: { name?: string; key?: string; root?: string }) =>
+    [item.name, item.key].some((value) => value?.toLowerCase() === project.toLowerCase()) ||
+    (item.root !== undefined && item.root.replace(/\/+$/, '') === project.replace(/\/+$/, ''))
 
 export function resolveProject(
   project: string,
@@ -22,11 +24,11 @@ export function resolveProject(
   register: Register | undefined,
   machine?: { name: string; here: boolean },
 ): Target {
-  const named = naming(project)
+  const named = namingByNameKeyOrRoot(project)
   const here = machine && !machine.here ? [] : local.filter(named)
   if (here.length > 1)
     throw new Error(
-      `${project} names ${here.length} projects on this machine: ${here.map((item) => item.root).join(', ')}; use its key`,
+      `${project} names ${here.length} projects on this machine: ${here.map((item) => item.root).join(', ')}; name one by its path or its key (github.com/owner/repo)`,
     )
   const [found] = here
   if (found?.current) return { current: true }
@@ -94,11 +96,14 @@ export async function locate(host: ExtensionHost, project: string, machine?: str
     })),
   )
   const here = machine === undefined ? undefined : machine === (await machineName(host))
-  const runsHere = local.some((item) => naming(project)(item) && (item.current || item.running))
+  const runsHere = local.some(
+    (item) => namingByNameKeyOrRoot(project)(item) && (item.current || item.running),
+  )
   if (here !== false && runsHere) return resolveProject(project, local, undefined)
   if (here !== true) {
     const named = (await userConfiguredRemotes(host)).filter(
-      (item) => naming(project)(item) && (machine === undefined || item.machine === machine),
+      (item) =>
+        namingByNameKeyOrRoot(project)(item) && (machine === undefined || item.machine === machine),
     )
     if (named.length > 1)
       throw new Error(
