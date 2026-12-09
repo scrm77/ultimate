@@ -342,7 +342,27 @@ it('refuses a stats window that is not an exact ISO time', async () => {
     null,
     null,
   )
+  const edge = '2026-01-31T12:00:00.006Z'
+  db.prepare('INSERT INTO calls VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
+    'edge',
+    Date.parse(edge),
+    1,
+    'tool',
+    'edit',
+    1,
+    null,
+    null,
+    null,
+    null,
+  )
   db.close()
+  expect(actions.stats({ since: edge }, f.call)).toMatchObject({
+    calls: 1,
+    tools: [{ name: 'edit' }],
+  })
+  expect(actions.stats({ since: '2026-01-01T00:00:00Z', until: edge }, f.call)).toMatchObject({
+    calls: 0,
+  })
   // The trace keeps sub-millisecond times, so a window keeps them too.
   expect(
     actions.stats(

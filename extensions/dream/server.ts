@@ -114,7 +114,8 @@ const isoAsTraceMs = (value: unknown, name: string) => {
   if (value === undefined) return undefined
   try {
     if (typeof value !== 'string') throw new TypeError()
-    return Number(Temporal.Instant.from(value).epochNanoseconds) / 1e6
+    const ns = Temporal.Instant.from(value).epochNanoseconds
+    return Number(ns / 1_000_000n) + Number(ns % 1_000_000n) / 1e6
   } catch {
     throw new Error(`${name} must be an ISO time with an offset, like 2026-01-31T12:00:00Z`)
   }
